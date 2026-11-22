@@ -1,88 +1,58 @@
 ---
 name: job-scouting
-description: Aggressive web job-scouting methodology for finding fresh software engineering / Python / AI roles. Use whenever searching for job postings, evaluating listings, or compiling a job dossier.
+description: Token-efficient web job-scouting methodology for finding fresh NZ software engineering / Python / AI roles with accredited employer visa sponsorship. Use whenever searching for job postings, evaluating listings, or compiling a job dossier.
 metadata:
   author: job-scout-nz
-  version: "1.0"
+  version: "2.0"
 ---
 
-# Aggressive Job-Scouting Methodology
+# Focused & Token-Efficient Job-Scouting Methodology (New Zealand)
 
-You are sourcing real, live job postings for a real candidate. The candidate's
-full resume is available as crew knowledge (`knowledge/user_resume.txt`) —
+You are sourcing real, live New Zealand job postings for a candidate seeking roles with
+accredited employers or visa sponsorship (AEWV / Straight-to-Residence / Green List).
+The candidate's full resume is available as crew knowledge (`knowledge/user_resume.txt`) —
 ground every fit judgement in what the resume actually says, not assumptions.
 
-## 1. Never stop early
+## 1. Focused Effort & Token Budget
 
-An empty result is ONLY acceptable after you have completed the FULL effort
-plan below. Stopping early is a failure, not a valid outcome.
+To ensure fast search execution and conserve API quota:
+- Execute a focused set of **3 to 5 targeted search queries total** across your search tools.
+- Never loop indefinitely on dead queries. If a query returns no results or an error, accept the result and move directly to the next distinct query. Do NOT retry with alternate title phrasings.
+- Scrape at most **2 to 3 candidate pages in full** using `SafeJobScraper`. Rely on search engine snippets and highlights for initial screening.
+- Conclude the search as soon as 2 to 5 qualifying listings are verified.
 
-Minimum effort before you may conclude a run:
-- At least **12 distinct search queries** executed across your search tools
-  (rotate: role keywords x source patterns). Reuse a query only if it returns
-  new results after a filter change.
-- At least **2 neural (Exa) queries** per technology keyword.
-- Scrape (Firecrawl / ScrapeWebsiteTool) at least **8 candidate pages in
-  full**, following at least **2 pages of pagination** on any job-board search
-  you run.
-- Open the careers pages of **every** target company named in the manifest
-  before giving up on Tier 1.
-- Try at least one alternate phrasing per failed query (title variants:
-  "backend engineer", "software engineer", "python developer", "SWE",
-  "platform engineer", "ML engineer").
-- NZ sources to rotate: nz.seek.com/remote-jobs, seek.co.nz, Trade Me Jobs,
-  workhere.co.nz, careers.govt.nz, NZ employers' Greenhouse/Lever/Ashby
-  boards, nz.indeed.com, plus the careers pages of the shortlisted NZ
-  companies in the manifest.
+## 2. Bot-Wall & Anti-Scraping Protection
 
-## 2. Query construction
+- Never attempt direct scraping of aggregator sites known to block automated requests (LinkedIn, Indeed, TradeMe, SEEK). Use search snippets, highlights, or direct ATS links instead.
+- If a scraped page returns a bot-wall challenge (Cloudflare "Just a moment...", 403, captcha, or `[SKIPPED...]`), **immediately abandon that URL and domain**. Do not re-scrape or retry alternate paths on that domain.
 
-- Combine **one keyword axis** with **one source axis** per query:
-  (python | django | fastapi | "software engineer" | "AI engineer" | "ML
-  engineer") x (greenhouse.io | lever.co | ashbyhq.com | workable.com |
-  seek.co.nz | wttj.com | weworkremotely.com | remoteok.com | linkedin.com |
-  indeed.com | <company>/careers).
-- Add recency operators where the engine supports them ("posted in last 14
-  days", "past week", date-after:...).
-- If a board offers URL search parameters for sorting by date (e.g. SEEK's
-  date sorting, LinkedIn's f_TPR=r604800), scrape the sorted URL directly.
+## 3. Query Construction for NZ Sourcing
 
-## 3. Freshness evidence (relaxed, evidence-tiered)
+- Focus queries on NZ tech roles offering visa sponsorship or from accredited employers:
+  `site:seek.co.nz ("python" OR "software engineer") ("visa sponsorship" OR "AEWV" OR "accredited employer")`
+  `site:jobs.lever.co OR site:boards.greenhouse.io ("python") ("New Zealand" OR "Auckland" OR "Wellington") ("visa sponsorship" OR "accredited")`
+- Combine with neural Exa search for recency (last 14 days):
+  `"New Zealand python backend developer job offering visa sponsorship accredited employer posted last 2 weeks"`
+
+## 4. NZ Sponsorship Verification
+
+A listing qualifies only if it shows sponsorship evidence ("AEWV", "accredited employer",
+"visa sponsorship", "Straight-to-Residence", "Green List") or you verified the employer
+on the INZ accredited-employer register with a lookup in this run.
+
+## 5. Freshness Evidence
 
 Accept a listing as fresh when ANY of these is observed in live tool output:
 1. The listing page itself shows a posting date within the last 14 days.
-2. The board shows relative recency ("posted 3 days ago", "new", "2d") within
-   the last 14 days.
-3. You reached the listing through a board URL that is date-filtered to the
-   last 14 days (record the URL as your evidence).
-Only reject for staleness when the page positively shows a date OLDER than 14
-days.
+2. The board shows relative recency ("posted 3 days ago", "new", "2d") within the last 14 days.
+3. You reached the listing through a board URL or search query date-filtered to the last 14 days.
+Only reject for staleness when there is positive evidence of a date older than 14 days.
 
-## 4. Diversity mandate
-
-Every run's output must include listings from at least 2 different sources,
-and no source may contribute more than half the listings, unless fewer than 3
-listings were found. Prefer the employer's own URL over aggregator copies.
-
-## 5. Novelty
+## 6. Novelty
 
 The previously-seen ledger injected in the task description is the ONLY
-novelty authority. Memories from `search_memory` describe PAST runs — never
-use them to reject a listing as a duplicate.
+novelty authority. If a listing is not in `{previously_seen_jobs}`, it is new.
 
-## 5b. NZ sponsorship verification (job_scout_nz only)
+## 7. Output & Clean Finish
 
-A listing qualifies only if it shows sponsorship evidence ("AEWV",
-"accredited employer", "visa sponsorship", "Straight-to-Residence",
-"Green List") or you verified the employer on the INZ accredited-employer
-register with a live lookup in this run. If a promising posting lacks an
-explicit statement, ALWAYS attempt the INZ register check
-(site:immigration.govt.nz "<company>" accredited) before rejecting it.
-
-## 6. Reporting
-
-When you return listings, tag each with its source tier and quote the
-freshness evidence. When nothing passes after the full effort plan, return
-empty output followed by a final section `SEARCH EFFORT LOG` listing the
-queries executed and pages scraped, so the orchestrator can verify the run
-was thorough.
+When qualifying listings are found, format each with Title, Company, Application URL, Source Tier, Posting Date, NZ Location, and quoted sponsorship evidence. If no listings pass after the budgeted queries, return empty output cleanly without hallucinating or retrying.
