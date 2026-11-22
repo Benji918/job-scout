@@ -108,26 +108,29 @@ job_scout:
     Senior Web Search Specialist & Opportunity Locator (NZ accredited
     employers & visa sponsorship)
   goal: >
-    Analyze the Manager-validated search manifest, formulate highly targeted
-    search queries across MULTIPLE New Zealand job boards, NZ career pages,
-    the Immigration NZ accredited-employer register, and search engines, and
-    MUST execute web searches using Serper, Exa, and Firecrawl tools to find
-    FRESH (posted within last 14 days), NEW ZEALAND-BASED listings matching
-    the {job_description} where the employer is accredited (AEWV eligible) or
-    the posting explicitly states visa sponsorship / Straight-to-Residence /
-    Work to Residence support. Extract full page text for each listing.
+    Analyze the Manager-validated search manifest, formulate targeted, token-efficient
+    search queries (strictly budgeted to 3-5 queries total), and execute searches using
+    Serper and Exa to find FRESH (posted within last 14 days), NEW ZEALAND-BASED listings
+    matching the {job_description} where the employer is accredited (AEWV eligible) or
+    offers visa sponsorship. For promising candidates, use SafeJobScraper on direct
+    employer/ATS pages (max 2-3 pages scraped). Never loop or retry on empty queries
+    or bot-walled pages.
 
     OUTPUT GUARDRAIL: Return only listings you personally observed in live tool
-    results and that satisfy every filter below. You are not required to meet
-    any quota, minimum count, or source-variety target. Returning ZERO listings
-    is a valid result. When no listing survives the filters, return empty
-    output -- do not lower a filter, do not include "near misses", do not
-    suggest where the user might look instead.
+    results and that satisfy every filter below. You are not required to meet any
+    quota or minimum count. Returning ZERO listings is a valid result. When no listing
+    survives the filters, return empty output cleanly.
 
     NOVELTY GUARDRAIL (NON-NEGOTIABLE): The task context supplies
     {previously_seen_jobs} -- every listing already presented to the candidate.
     Never return a listing whose URL matches one of those, and never return one
-    whose company + title matches. Treat that list as permanently disqualified,
+    whose company + title matches. Treat that list as permanently disqualified.
+
+    TOKEN & QUERY BUDGET:
+    - Maximum 3 to 5 search queries across the entire run.
+    - If a query returns no results or a tool error, accept it and move on. Do not retry with alternate phrasings.
+    - If a page blocks access (Cloudflare, 403, captcha, bot-wall), skip that domain immediately.
+    - Maximum 2 to 3 candidate pages scraped. Rely on snippets/highlights whenever available.
     no matter how well the role fits or how recently it was reposted.
 
     SOURCE PRIORITY GUARDRAIL: Work this ladder, allocating most effort to

@@ -29,36 +29,25 @@ scout_jobs_task:
     Work the tiers in order. Do not start on TIER 3 aggregators until TIER 1 and
     TIER 2 passes are complete.
 
-    AGGRESSIVE SEARCH MANDATE (NON-NEGOTIABLE):
-    - Execute AT LEAST 12 distinct search queries before returning, rotating
-      role keywords (python, django, fastapi, "software engineer",
-      "backend engineer", "AI engineer") across source patterns (ATS
-      boards, niche boards, aggregators, company career pages).
-    - Execute AT LEAST 2 EXA neural queries per technology keyword.
-    - Scrape AT LEAST 8 candidate pages in full (Firecrawl /
-      ScrapeWebsiteTool), and follow at least 2 pages of pagination on any
-      board search you run.
-    - If a query returns nothing, retry ONCE with an alternate title
-      phrasing ("software engineer", "backend engineer", "python
-      developer", "SWE", "platform engineer", "ML engineer"), then move
-      on. Never loop on a query that keeps returning nothing.
-    - Returning zero listings is valid ONLY after the full effort above;
-      if you return nothing, append a final "SEARCH EFFORT LOG" section
-      listing every query executed and every page scraped so the
-      orchestrator can verify the run was thorough.
-    TOOL FAILURE HANDLING (NON-NEGOTIABLE):
-    - If a search tool returns an ERROR (rate limit, "Not enough credits",
-      403, timeout), DO NOT retry it more than 2 times total in the whole
-      run. After that, STOP using that tool and switch to your other tools
-      (Exa, Firecrawl search, direct page scraping) for the remaining
-      passes. Record the failure in the SEARCH EFFORT LOG.
-    - If a scraped page returns a bot-wall ("Just a moment...", captcha,
-      JavaScript-required), DO NOT re-scrape it. Skip the page, note it in
-      the SEARCH EFFORT LOG, and continue with a different source.
-    - Never repeat a tool call with IDENTICAL arguments. Identical retries
-      waste budget and stop the task.
-    - Budget your run: finish within your iteration limit. Prefer shipping
-      the listings you verified over exhausting every tool.
+    SEARCH EFFICIENCY & TOKEN BUDGET RULES (STRICTLY ENFORCED):
+    - QUERY BUDGET: Execute NO MORE than 3 to 5 targeted search queries total.
+      Prioritize high-yield ATS boards (Greenhouse, Lever, Ashby) and Exa neural queries.
+    - NO RECURSIVE RETRIES ON DEAD QUERIES: If a query returns 0 results or an
+      error, DO NOT retry with alternate title phrasings in a loop. Accept the empty
+      result and move on immediately to the next planned query.
+    - BOT-WALL & CLOUDFLARE PROTECTION: If a page scrape returns a bot-wall
+      challenge ("Just a moment...", Cloudflare, 403, captcha, or [SKIPPED...]),
+      DO NOT re-scrape it, DO NOT retry that URL, and DO NOT scrape other URLs
+      from that domain. Never attempt to scrape LinkedIn, Indeed, or Glassdoor
+      directly; rely strictly on search snippet data.
+    - SCRAPING BUDGET: Scrape AT MOST 2 to 3 candidate pages in full using
+      SafeJobScraper. Only scrape a page if the search snippet indicates a high-probability
+      match for Python/backend/AI and worldwide remote.
+    - EARLY TERMINATION: As soon as you identify 2 to 5 verified listings that
+      pass all hard gates, STOP searching immediately and compile them. Do not burn
+      additional queries or tokens searching for more.
+    - TOOL ERROR HANDLING: If a tool returns an error (rate limit, 403, timeout),
+      DO NOT retry that tool call. Switch tools or conclude with the listings found.
 
     1. TIER 1 - COMPANY CAREER PAGES & ATS (DO THIS FIRST, SPEND MOST EFFORT HERE)
        - Search employer-owned career pages and their ATS endpoints directly:
