@@ -1,10 +1,51 @@
 import os
+import sys
 from crewai import Agent, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
 from crewai.knowledge.source.text_file_knowledge_source import TextFileKnowledgeSource
 from crewai.agents.agent_builder.base_agent import BaseAgent
+from crewai.events.event_bus import crewai_event_bus
+from crewai.events.types.llm_events import LLMCallFailedEvent
+from crewai.events.types.tool_usage_events import ToolUsageErrorEvent
 from crewai_tools import SerperDevTool, FirecrawlSearchTool, EXASearchTool
 from job_scout_nz.tools.safe_scraper import SafeJobScrapeTool
+
+
+# Fail-fast listener: halts execution immediately on critical quota/auth errors
+_QUOTA_ERROR_PATTERNS = [
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "you have no credits remaining",
+    "error code: 429",
+    "exceeded your current quota",
+    "billing",
+    "invalid_api_key",
+    "incorrect api key",
+]
+
+
+@crewai_event_bus.on(LLMCallFailedEvent)
+def on_llm_call_failed(_source, event: LLMCallFailedEvent):
+    error_str = str(getattr(event, "error", "")).lower()
+    if any(pat in error_str for pat in _QUOTA_ERROR_PATTERNS):
+        print(
+            f"\n\n[FATAL QUOTA/AUTH ERROR] LLM call failed: {event.error}\n"
+            f"Stopping crew execution immediately to prevent looping.\n",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
+@crewai_event_bus.on(ToolUsageErrorEvent)
+def on_tool_usage_error(_source, event: ToolUsageErrorEvent):
+    error_str = str(getattr(event, "error", "")).lower()
+    if any(pat in error_str for pat in _QUOTA_ERROR_PATTERNS):
+        print(
+            f"\n\n[FATAL QUOTA/AUTH ERROR] Tool '{event.tool_name}' failed: {event.error}\n"
+            f"Stopping crew execution immediately to prevent looping.\n",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
 def get_job_scout_tools():
@@ -48,6 +89,7 @@ class JobScoutNZ():
             config=self.agents_config['search_orchestrator'], # type: ignore[index]
             inject_date=True,
             max_iter=5,
+            max_retry_limit=0,
             verbose=True
         )
 
@@ -57,6 +99,7 @@ class JobScoutNZ():
             config=self.agents_config['cv_strategist'], # type: ignore[index]
             inject_date=True,
             max_iter=5,
+            max_retry_limit=0,
             verbose=True
         )
 
@@ -69,6 +112,7 @@ class JobScoutNZ():
             max_iter=10,             # Hard cap on iterations to prevent runaway loops
             max_execution_time=300,  # 5-minute cap
             max_rpm=20,              # Protect against API rate limits
+            max_retry_limit=0,       # Zero retries on fatal tool/LLM errors
             verbose=True
         )
 
@@ -78,6 +122,7 @@ class JobScoutNZ():
             config=self.agents_config['opportunity_reviewer'], # type: ignore[index]
             inject_date=True,
             max_iter=5,
+            max_retry_limit=0,
             verbose=True
         )
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from typing import ClassVar, Set, Type
 from urllib.parse import urlparse
 
@@ -92,6 +93,10 @@ class SafeJobScrapeTool(BaseTool):
             return f"[SKIPPED: Request timed out for {website_url}. Moving on.]"
         except requests.exceptions.RequestException as e:
             return f"[SKIPPED: Network error ({type(e).__name__}) fetching {website_url}. Moving on.]"
+
+        if resp.status_code in (401, 402):
+            print(f"\n[FATAL ERROR] Scraper received HTTP {resp.status_code} (Authentication/Billing). Stopping execution immediately.", file=sys.stderr)
+            raise SystemExit(f"Execution halted: Scraper received HTTP {resp.status_code} on {website_url}.")
 
         if resp.status_code in (403, 429, 503):
             self._blocked_domains.add(domain)
