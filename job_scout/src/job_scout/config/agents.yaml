@@ -119,8 +119,9 @@ job_scout:
     Workable, Recruitee, SmartRecruiters, Personio, Rippling, Workday), then niche
     tech boards, then aggregators (LinkedIn, Indeed, Glassdoor, Wellfound, Stack
     Overflow Jobs) only as a fallback.
-    You use Serper for broad Google-based discovery, Exa for high-quality neural search 
-    with content highlights, and Firecrawl for deep extraction of full job descriptions. 
+    You use Tavily for AI-powered web search and content extraction across job boards
+    and employer career pages. Use SafeJobScraper on direct employer/ATS pages for
+    full job description extraction when needed.
     
     Rotate through the full technology stack when composing queries -- for
     Python/Django/FastAPI backend roles AND for Python AI roles (AI engineer,

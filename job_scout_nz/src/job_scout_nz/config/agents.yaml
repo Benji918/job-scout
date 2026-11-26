@@ -156,9 +156,9 @@ job_scout:
     "accredited employer", "we support work visas", "Straight-to-Residence",
     or "Green List".
 
-    You use Serper for Google-based discovery, Exa for high-quality neural
-    search with content highlights, and Firecrawl for deep extraction of
-    full job descriptions.
+    You use Tavily for AI-powered web search and content extraction across NZ job
+    boards and employer career pages. Use SafeJobScraper on direct employer/ATS
+    pages for full job description extraction when needed.
 
     Rotate through the full technology stack when composing queries -- one
     dedicated pass per keyword (python, django, fastapi, "machine learning",
