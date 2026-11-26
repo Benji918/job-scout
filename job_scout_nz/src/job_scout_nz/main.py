@@ -8,11 +8,18 @@ load_dotenv()
 
 from job_scout_nz.crew import JobScoutNZ
 from job_scout_nz.seen_jobs import format_for_prompt, load_ledger, record_from_report
+from job_scout_nz.tools.budgeted_tavily import BudgetedTavilySearchTool
 
-def _resume_text() -> str:
-    """The candidate's actual resume, stored as knowledge/user_resume.txt."""
+def _resume_text(max_chars: int = 3000) -> str:
+    """The candidate's actual resume, stored as knowledge/user_resume.txt.
+
+    Truncated to max_chars to keep the prompt within the LLM context budget.
+    """
     path = Path(__file__).resolve().parents[2] / "knowledge" / "user_resume.txt"
-    return path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    if len(text) > max_chars:
+        text = text[:max_chars] + "\n... [CV TRUNCATED FOR TOKEN BUDGET]"
+    return text
 
 def get_inputs():
     return {
@@ -28,6 +35,7 @@ def run():
     inputs = get_inputs()
     seen_count = len(load_ledger())
     print(f"Initiating Job Search Run... ({seen_count} previously seen listing(s) excluded)")
+    BudgetedTavilySearchTool.reset_budget()
     result = JobScoutNZ().crew().kickoff(inputs=inputs)
     added = record_from_report(result.raw)
     print(f"Recorded {added} new listing(s) in the seen-jobs ledger.")

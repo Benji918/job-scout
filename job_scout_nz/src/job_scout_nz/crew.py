@@ -2,14 +2,22 @@ import os
 import sys
 from crewai import Agent, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
-from crewai.knowledge.source.text_file_knowledge_source import TextFileKnowledgeSource
+
 from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.events.event_bus import crewai_event_bus
 from crewai.events.types.llm_events import LLMCallFailedEvent
 from crewai.events.types.tool_usage_events import ToolUsageErrorEvent
-from crewai_tools import SerperDevTool, FirecrawlSearchTool, EXASearchTool
+from crewai import LLM
+from job_scout_nz.tools.budgeted_tavily import BudgetedTavilySearchTool
 from job_scout_nz.tools.safe_scraper import SafeJobScrapeTool
 
+# Groq LLM via its OpenAI-compatible endpoint
+groq_llm = LLM(
+    model="groq/openai/gpt-oss-120b",
+    
+    temperature=0.5,
+    max_tokens=1024,  # Cap output to stay within free-tier TPM budget
+)
 
 # Fail-fast listener: halts execution immediately on critical quota/auth errors
 _QUOTA_ERROR_PATTERNS = [
@@ -51,29 +59,18 @@ def on_tool_usage_error(_source, event: ToolUsageErrorEvent):
 def get_job_scout_tools():
     """Get available tools for job_scout_nz based on configured API keys.
 
-    Each search tool is only loaded when its API key is set, and page scraping
-    uses SafeJobScrapeTool to prevent bot-wall looping and token bloat.
+    Tavily handles web search and extraction; SafeJobScrapeTool provides
+    token-efficient, bot-wall-safe direct scraping of job posting pages.
     """
-    tools = []
-
-    if os.getenv("SERPER_API_KEY"):
-        tools.append(SerperDevTool())
-
-    if os.getenv("EXA_API_KEY"):
-        tools.append(EXASearchTool())
-
-    if os.getenv("FIRECRAWL_API_KEY"):
-        tools.append(FirecrawlSearchTool())
-
-    # Token-efficient, bot-wall-safe scraper
-    tools.append(SafeJobScrapeTool())
-
-    if not tools:
+    if not os.getenv("TAVILY_API_KEY"):
         raise RuntimeError(
-            "No job-scout tools could be created: set at least one of "
-            "SERPER_API_KEY or EXA_API_KEY in .env"
+            "No job-scout tools could be created: set TAVILY_API_KEY in .env"
         )
-    return tools
+
+    return [
+        BudgetedTavilySearchTool(),   # AI-powered web search & extraction via Tavily (budgeted)
+        SafeJobScrapeTool(),  # Token-efficient, bot-wall-safe direct scraper
+    ]
 
 
 @CrewBase
@@ -87,6 +84,7 @@ class JobScoutNZ():
     def search_orchestrator(self) -> Agent:
         return Agent(
             config=self.agents_config['search_orchestrator'], # type: ignore[index]
+            llm=groq_llm,
             inject_date=True,
             max_iter=5,
             max_retry_limit=0,
@@ -97,6 +95,7 @@ class JobScoutNZ():
     def cv_strategist(self) -> Agent:
         return Agent(
             config=self.agents_config['cv_strategist'], # type: ignore[index]
+            llm=groq_llm,
             inject_date=True,
             max_iter=5,
             max_retry_limit=0,
@@ -107,6 +106,7 @@ class JobScoutNZ():
     def job_scout(self) -> Agent:
         return Agent(
             config=self.agents_config['job_scout'], # type: ignore[index]
+            llm=groq_llm,
             tools=get_job_scout_tools(),
             inject_date=True,
             max_iter=10,             # Hard cap on iterations to prevent runaway loops
@@ -120,6 +120,7 @@ class JobScoutNZ():
     def opportunity_reviewer(self) -> Agent:
         return Agent(
             config=self.agents_config['opportunity_reviewer'], # type: ignore[index]
+            llm=groq_llm,
             inject_date=True,
             max_iter=5,
             max_retry_limit=0,
@@ -161,8 +162,5 @@ class JobScoutNZ():
             verbose=True,
             planning=False,       # Disabled to avoid redundant planning LLM calls
             skills=["./skills"],  # Methodological guidance for agents
-            knowledge_sources=[
-                TextFileKnowledgeSource(file_paths=["user_resume.txt"])
-            ],
-            memory=False,         # Disabled to prevent high OpenAI embedding costs on every turn
+            memory=False,         # Disabled to prevent embedding costs on every turn
         )
