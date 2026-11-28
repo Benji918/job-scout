@@ -150,8 +150,8 @@ class SafeJobScrapeTool(BaseTool):
         if len(cleaned) < 100:
             return f"[EMPTY: Page at {website_url} had no readable job content. Proceed to next role.]"
 
-        # Token-control: Cap content to ~3,000 characters (~750 tokens) to prevent context flooding
-        if len(cleaned) > 3000:
-            cleaned = cleaned[:3000] + "\n... [TRUNCATED FOR TOKEN CONSERVATION]"
+        # Token-control: Cap content to ~1,500 characters (~375 tokens) to prevent context flooding
+        if len(cleaned) > 1500:
+            cleaned = cleaned[:1500] + "\n... [TRUNCATED FOR TOKEN CONSERVATION]"
 
         return f"--- Scraped Content from {website_url} ---\n{cleaned}"

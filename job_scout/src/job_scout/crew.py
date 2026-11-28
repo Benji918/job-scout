@@ -16,19 +16,23 @@ groq_llm = LLM(
     model="groq/qwen/qwen3.8-27b",
     api_key=os.getenv("GROQ_API_KEY"),
     temperature=0.5,
-    max_tokens=1024,  # Cap output to stay within free-tier TPM budget
+    max_tokens=768,  # Cap output to stay within the 8000 TPM free-tier budget
+    # Let LiteLLM back off and retry transient TPM limits instead of failing.
+    additional_params={"num_retries": 6},
 )
 
-# Fail-fast listener: halts execution immediately on critical quota/auth errors
+# Fail-fast listener: halts execution immediately on critical quota/auth errors.
+# Transient TPM/RPM rate limits are deliberately NOT here: LiteLLM retries
+# those (num_retries above) because waiting is the correct response.
 _QUOTA_ERROR_PATTERNS = [
     "insufficient_quota",
     "credit_balance_exhausted",
     "you have no credits remaining",
-    "error code: 429",
     "exceeded your current quota",
-    "billing",
     "invalid_api_key",
     "incorrect api key",
+    "tokens per day",
+    "tpd",
 ]
 
 
@@ -86,7 +90,8 @@ class JobScout():
             config=self.agents_config['search_orchestrator'], # type: ignore[index]
             llm=groq_llm,
             inject_date=True,
-            max_iter=5,
+            max_iter=2,
+            max_rpm=2,
             max_retry_limit=0,
             verbose=True
         )
@@ -97,7 +102,8 @@ class JobScout():
             config=self.agents_config['cv_strategist'], # type: ignore[index]
             llm=groq_llm,
             inject_date=True,
-            max_iter=5,
+            max_iter=2,
+            max_rpm=2,
             max_retry_limit=0,
             verbose=True
         )
@@ -109,9 +115,9 @@ class JobScout():
             llm=groq_llm,
             tools=get_job_scout_tools(),
             inject_date=True,
-            max_iter=10,             # Hard cap on iterations to prevent runaway loops
+            max_iter=5,              # 3-5 queries + 2-3 scrapes, no runaway loops
             max_execution_time=300,  # 5-minute cap
-            max_rpm=20,              # Protect against API rate limits
+            max_rpm=6,               # Space calls out to stay inside TPM windows
             max_retry_limit=0,       # Zero retries on fatal tool/LLM errors
             verbose=True
         )
@@ -122,7 +128,8 @@ class JobScout():
             config=self.agents_config['opportunity_reviewer'], # type: ignore[index]
             llm=groq_llm,
             inject_date=True,
-            max_iter=5,
+            max_iter=2,
+            max_rpm=2,
             max_retry_limit=0,
             verbose=True
         )

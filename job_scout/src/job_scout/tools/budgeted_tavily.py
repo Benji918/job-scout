@@ -3,7 +3,7 @@
 Wraps TavilySearchTool with a session-level call counter so the crew can
 never burn through the free-tier quota in a single run.
 
-Default cap: 25 searches per run (middle of the 20-30 safe range).
+Default cap: 6 searches per run (the prompt budget is 3-5).
 Override via env var: TAVILY_MAX_SEARCHES=<int>
 """
 
@@ -43,9 +43,9 @@ class BudgetedTavilySearchTool(BaseTool):
     @classmethod
     def _get_cap(cls) -> int:
         try:
-            return int(os.getenv("TAVILY_MAX_SEARCHES", "25"))
+            return int(os.getenv("TAVILY_MAX_SEARCHES", "6"))
         except ValueError:
-            return 25
+            return 6
 
     @classmethod
     def reset_budget(cls) -> None:
@@ -72,7 +72,7 @@ class BudgetedTavilySearchTool(BaseTool):
         # Delegate to the real Tavily tool and cap result size
         tool = TavilySearchTool()
         result = tool.run(query)
-        # Cap to ~1 500 chars (~375 tokens) so tool output stays within context budget
-        if isinstance(result, str) and len(result) > 1500:
-            result = result[:1500] + "\n... [TRUNCATED FOR TOKEN BUDGET]"
+        # Cap to ~900 chars (~225 tokens) so tool output stays within the TPM budget
+        if isinstance(result, str) and len(result) > 900:
+            result = result[:900] + "\n... [TRUNCATED FOR TOKEN BUDGET]"
         return result

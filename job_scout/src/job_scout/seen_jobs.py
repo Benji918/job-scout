@@ -76,8 +76,20 @@ def save_ledger(entries: list[dict]) -> None:
     )
 
 
+# Keep the injected ledger from growing without bound as runs accumulate.
+_MAX_PROMPT_ENTRIES = 50
+
+
 def format_for_prompt(entries: Iterable[dict]) -> str:
-    """Compact block injected into prompts as ``{previously_seen_jobs}``."""
+    """Compact block injected into prompts as ``{previously_seen_jobs}``.
+
+    Only the most recent entries are injected so the prompt stays inside the
+    free-tier TPM budget; older listings remain in the ledger but are omitted.
+    """
+    entries = list(entries)
+    truncated = len(entries) > _MAX_PROMPT_ENTRIES
+    if truncated:
+        entries = entries[-_MAX_PROMPT_ENTRIES:]
     lines = []
     for entry in entries:
         title = entry.get("title") or "Untitled role"
@@ -87,6 +99,8 @@ def format_for_prompt(entries: Iterable[dict]) -> str:
         lines.append(f"- {company} | {title} | {posted} | {url}")
     if not lines:
         return "(none yet - no listings have been shown to the candidate)"
+    if truncated:
+        lines.insert(0, f"(showing the {_MAX_PROMPT_ENTRIES} most recent entries)")
     return "\n".join(lines)
 
 

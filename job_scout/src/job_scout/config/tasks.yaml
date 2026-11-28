@@ -1,279 +1,82 @@
 analyze_profile_task:
   description: >
-    Analyze the user's {cv_content} and the target {job_description}.
-    Identify core technical skills, years of experience, and non-negotiable
-    requirements (e.g., remote status). Generate a strict Search Manifest with
-    boolean search strings and filtering criteria. Send this manifest to the
-    search_orchestrator.
-
-    The manifest MUST contain a SOURCE PRIORITY PLAN naming, in order:
-      TIER 1 - employer career pages and ATS boards (Greenhouse, Lever, Ashby,
-               Workable, Recruitee, SmartRecruiters, Personio, Rippling), with
-               concrete target companies and their career-page/ATS URL patterns;
-      TIER 2 - niche and tech-specific boards;
-      TIER 3 - large aggregators (LinkedIn, Indeed, Glassdoor), used last.
+    Analyze {cv_content} and {job_description}. Extract core technical skills,
+    years of experience, and non-negotiable requirements (remote, freshness).
+    Produce a Search Manifest with boolean queries and a source priority plan:
+    TIER 1 employer career pages/ATS (name concrete target companies), TIER 2
+    niche boards, TIER 3 aggregators last. Send it to the orchestrator.
   expected_output: >
-    A detailed Search Manifest document containing extracted skills, mandatory
-    search criteria, optimized boolean search strings, and a Source Priority
-    Plan that lists TIER 1 employer career pages (with concrete company names
-    and URL patterns) ahead of TIER 2 niche boards and TIER 3 aggregators.
+    A compact Search Manifest: skills, mandatory criteria, 3-5 boolean queries,
+    and a TIER 1/2/3 source priority plan with named companies and URL patterns.
+    Keep it under 1200 characters.
   agent: cv_strategist
 
 scout_jobs_task:
   description: >
-    Using the Search Manifest validated by the orchestrator, execute DIVERSE searches 
-    across MULTIPLE job boards and search engines to find FRESH (≤14 days old), 
-    FULLY REMOTE (worldwide) job postings.
-    
-    REQUIRED SEARCH STRATEGY WITH DATE & REMOTE FILTERS:
-    Work the tiers in order. Do not start on TIER 3 aggregators until TIER 1 and
-    TIER 2 passes are complete.
+    Execute the validated Search Manifest. Work TIER 1 employer career pages
+    and ATS boards (Greenhouse, Lever, Ashby, Workable, Recruitee,
+    SmartRecruiters, Personio, Rippling) first, then TIER 2 niche boards, then
+    TIER 3 aggregators (LinkedIn, Indeed, Glassdoor) only as a last resort.
+    Budget at most 3-5 search queries and 2-3 page scrapes total. Do not retry
+    an empty query, a tool error, or a bot-walled domain. Stop early once 2-5
+    verified listings are found.
 
-    SEARCH EFFICIENCY & TOKEN BUDGET RULES (STRICTLY ENFORCED):
-    - QUERY BUDGET: Execute NO MORE than 3 to 5 targeted search queries total.
-      Prioritize high-yield ATS boards (Greenhouse, Lever, Ashby) and Exa neural queries.
-    - NO RECURSIVE RETRIES ON DEAD QUERIES: If a query returns 0 results or an
-      error, DO NOT retry with alternate title phrasings in a loop. Accept the empty
-      result and move on immediately to the next planned query.
-    - BOT-WALL & CLOUDFLARE PROTECTION: If a page scrape returns a bot-wall
-      challenge ("Just a moment...", Cloudflare, 403, captcha, or [SKIPPED...]),
-      DO NOT re-scrape it, DO NOT retry that URL, and DO NOT scrape other URLs
-      from that domain. Never attempt to scrape LinkedIn, Indeed, or Glassdoor
-      directly; rely strictly on search snippet data.
-    - SCRAPING BUDGET: Scrape AT MOST 2 to 3 candidate pages in full using
-      SafeJobScraper. Only scrape a page if the search snippet indicates a high-probability
-      match for Python/backend/AI and worldwide remote.
-    - EARLY TERMINATION: As soon as you identify 2 to 5 verified listings that
-      pass all hard gates, STOP searching immediately and compile them. Do not burn
-      additional queries or tokens searching for more.
-    - TOOL ERROR HANDLING: If a tool returns an error (rate limit, 403, timeout),
-      DO NOT retry that tool call. Switch tools or conclude with the listings found.
+    A listing qualifies ONLY if ALL are true:
+    1. Observed in this run's live tool output.
+    2. Fresh: a posting date or relative board signal shows it is <=14 days
+       old, with no positive evidence it is older.
+    3. Location explicitly states worldwide / anywhere / global remote, with
+       no region, timezone or work-authorization limit. A bare "Remote" fails.
+    4. Real application URL and extracted description text.
+    5. Not in {previously_seen_jobs} (normalized URL or company + title); a
+       re-post on another board is the same listing.
 
-    1. TIER 1 - COMPANY CAREER PAGES & ATS (DO THIS FIRST, SPEND MOST EFFORT HERE)
-       - Search employer-owned career pages and their ATS endpoints directly:
-         Greenhouse (boards.greenhouse.io / job-boards.greenhouse.io),
-         Lever (jobs.lever.co), Ashby (jobs.ashbyhq.com),
-         Workable (apply.workable.com), Recruitee, SmartRecruiters,
-         Personio, Rippling, Workday.
-       - Serper patterns (run one pass per technology keyword: python,
-         django, fastapi, "machine learning", "AI engineer", LLM engineer):
-         site:boards.greenhouse.io ("python") ("django" OR "fastapi") "remote"
-         site:jobs.lever.co ("python") ("django" OR "fastapi") "remote"
-         site:jobs.ashbyhq.com ("python") ("django" OR "fastapi") "remote"
-         site:apply.workable.com ("python") ("django" OR "fastapi") "remote"
-         ("python" OR "django" OR "fastapi") "remote" site:<target-company-domain>/careers
-         site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com
-         ("software engineer") ("python" OR "backend") "remote"
-       TECH-DEPTH BOOLEANS (rotate through each technology so no stack
-       is missed; every variant must still pass the 14-day + worldwide
-       filters):
-         ("django" OR "fastapi") "remote" ("worldwide" OR "anywhere") -"remote us" -"remote uk" -hybrid
-         ("python developer" OR "backend engineer") "django" "remote - anywhere"
-         ("python" AND "fastapi") ("jobs.lever.co" OR "boards.greenhouse.io") "remote"
-         "AI engineer" OR "machine learning engineer" "python" "remote worldwide"
-         ("LLM" OR "GenAI" OR "generative AI") "python" "work from anywhere"
-         "AI infrastructure" OR "MLOps" "python" "remote anywhere"
-         site:wttj.com OR site:remotive.com ("python" OR "django" OR "fastapi" OR "AI") "worldwide"
-         site:himalayas.app ("python" OR "django" OR "fastapi" OR "AI engineer") "global"
-         site:weworkremotely.com ("python" OR "django" OR "fastapi") ("100% remote" OR "anywhere")
-         site:remoteok.com ("python" OR "django" OR "fastapi" OR "machine learning")
-       Additional TIER-2 niche boards to query: weworkremotely.com,
-       remoteok.com, wttj.com (Welcome to the Jungle), remotive.com,
-       himalayas.app, justremote.co, nodesk.co, ai-jobs.net, ml-jobs.tech.
-       - For each target company named in the Source Priority Plan, open its
-         careers page and check it directly.
-       - Extract the posting date from the ATS page itself (not from a board).
-
-    2. TIER 2 - NICHE TECH BOARDS
-       - dice.com, builtin.com, hired.com, Otta, Y Combinator jobs, Wellfound,
-         Stack Overflow Jobs, remote-specific boards.
-       - Apply the same date (≤14 days) and worldwide-remote filters.
-
-    3. TIER 3 - AGGREGATORS (LAST RESORT ONLY)
-       - LINKEDIN: site:linkedin.com/jobs ("python" OR "django" OR "fastapi" OR "AI engineer") "remote" "posted 1 day ago" OR "posted 2 days ago" OR "posted 3 days ago" OR "posted 4 days ago" OR "posted 5 days ago" OR "posted 6 days ago" OR "posted 1 week ago" OR "posted 2 weeks ago" -"remote us" -"remote uk" -"remote eu" -"remote canada" -"remote australia" -hybrid
-       - INDEED: site:indeed.com ("python" OR "django" OR "fastapi" OR "AI engineer") "remote" "posted today" OR "posted 1 day" OR "posted 2 days" OR "posted 3 days" OR "posted 4 days" OR "posted 5 days" OR "posted 6 days" OR "posted 7 days" OR "posted 14 days" -"remote us" -"remote uk" -hybrid
-       - GLASSDOOR: site:glassdoor.com ("python" OR "django" OR "fastapi" OR "AI engineer") "remote" "posted" -"remote us" -"remote uk" -hybrid
-       - Use these ONLY for roles you could not find on the employer's own page.
-
-    4. EXA (Neural search) - recency_days=14, query:       Run one EXA query per technology keyword (recency_days=14 each):
-       "fully remote senior python backend developer (Django or FastAPI) job posted last 2 weeks worldwide remote anywhere"
-       "fully remote AI engineer / machine learning engineer (Python, LLMs, MLOps) job posted last 2 weeks worldwide remote anywhere"
-
-    5. FIRECRAWL - Open and scrape each candidate URL (career page or ATS first):
-       - Extract posting date from the page
-       - Verify "remote" location is truly worldwide (not region-locked)
-       - Filter out hybrid, onsite, or region-specific remote
-
-    DEDUPLICATION (MANDATORY):
-    - The task context contains {previously_seen_jobs}. Never return a listing
-      already on that list. Match on normalized URL (ignore scheme, www, query
-      string, trailing slash) and on company + title.
-    - A role re-posted on a different board is the SAME listing, not a new one.
-      Return it once, using the TIER 1 employer URL.
-    - Do not return two listings for the same company + title in one run.
-
-    SOURCE LABELLING: tag each returned listing TIER 1 (company career page /
-    ATS), TIER 2 (niche board) or TIER 3 (aggregator), and prefer TIER 1 URLs
-    when the same role appears in more than one place.
-
-    FORMULATE boolean search strings for each source, then execute them. There is
-    NO minimum number of listings and NO required number of sources. Quality is
-    the only objective: return only verified listings that pass every gate in the
-    validation checklist below.
-    
-    HARD GATE - a listing qualifies ONLY if ALL of the following are true:
-      1. You observed it in live tool output during this run (not from memory,
-         not from prior runs, not reconstructed).
-      2. Freshness: no evidence shows it is OLDER than 14 days. A posting
-         date on the page, a relative board signal ("posted X days ago",
-         "new"), or retrieval via a date-filtered board URL all count as
-         freshness evidence (quote which one you used). Reject only on
-         POSITIVE evidence of an older date.
-      3. Its location text explicitly states worldwide / anywhere / global
-         remote, or explicitly states there is no region restriction. A bare
-         "Remote" with no scope = NOT QUALIFIED.
-      4. It has a real, resolvable application URL and extracted description text.
-      5. It is a duplicate-free, distinct role.
-      6. It does not appear in {previously_seen_jobs} (URL or company + title).
-         Already-shown roles are permanently excluded, however good they are.
-    
-    If zero listings pass the hard gate, STOP SEARCHING AND RETURN NOTHING.
-    Your output MUST be empty: no list, no header, no explanation, no "no
-    results found" message, no near-miss roles, no suggestions, no advice.
-    Do not relax rule 1, 2, or 3 to produce a result. Do not invent a listing.
-    An empty return is the correct, expected, and complete answer.
-
-    At the very end of your output (after any listings), append a short
-    "SEARCH EFFORT LOG" section: number of distinct queries executed,
-    number of pages scraped, and the 2-3 highest-value sources you mined.
-
-    VALIDATION CHECKLIST FOR EACH LISTING:
-    ✓ Posted within last 14 days (date extracted from the page and verified)
-    ✓ Location explicitly states worldwide scope ("Worldwide Remote", "Remote - Anywhere", "Global Remote", "Work from Anywhere", "Remote (Worldwide)", "Fully Remote" with no region restriction)
-    ✗ REJECT if: "Remote US", "Remote UK", "Remote EU", "Remote [Country]", "Remote [Region]", "Hybrid", "Onsite", "Office required", timezone or work-authorization constraints
-    ✗ REJECT if posting date > 14 days old, missing, vague, or inferred
-    ✗ REJECT if the URL or company + title already appears in {previously_seen_jobs}
+    Prefer the employer URL to an aggregator copy and tag each result TIER
+    1/2/3. If nothing qualifies, return empty output: no summary and no
+    explanation. End with a one-line effort log (queries run, pages scraped,
+    top sources).
   expected_output: >
-    ONLY the qualifying listings. If at least one listing passes every gate,
-    output for each:
-    - Title, Company, Application URL (prefer the employer career-page/ATS URL)
-    - Source Job Board (Company Site/ATS, LinkedIn/Indeed/Glassdoor/Wellfound/Other)
-    - Source Tier (TIER 1 company career page / ATS, TIER 2 niche board, TIER 3 aggregator)
-    - Posting Date (verified, within last 14 days)
-    - Location Type (explicit worldwide remote wording quoted from the listing)
-    - Full Job Description text
-    - Salary (only if stated on the page; otherwise "Not stated")
-    - Verification Notes (quote the date evidence and the worldwide-remote evidence)
-    
-    If no listing passes every gate, the entire output MUST be empty. No
-    placeholder text, no summary, no apology, no substitute listings, and
-    nothing carried over from a previous run.
+    Only qualifying listings, each with Title, Company, Application URL, Source
+    Board, Source Tier, verified Posting Date, quoted worldwide-remote wording,
+    a description summary (max 400 characters), salary (or "Not stated"), and
+    verification notes quoting the date and remote evidence. Keep the whole
+    output under 2500 characters. If none qualify, empty output.
   agent: job_scout
 
 review_opportunities_task:
   description: >
-    Evaluate the raw job listings from the Job Scout against the user's
-    {cv_content}. Score each listing as a percentage of the job's stated
-    must-have requirements that the candidate demonstrably meets.
-    "Nice to have" / "preferred" requirements never count against the
-    score. A listing scoring >=50% is a RECOMMENDATION, provided it
-    passes all of the hard checks below (freshness, remote scope,
-    structure, novelty) -- list its matching skills AND its missing
-    requirements. Below 50% -> not recommended.
-    
-    NOVELTY AUTHORITY (NON-NEGOTIABLE): For the already-seen check, the
-    PREVIOUSLY SEEN JOBS ledger injected into this task description is the
-    ONLY source of truth. Do NOT use search_memory results to judge
-    novelty: memories describe PAST runs, not the current ledger. If a
-    listing is not in the injected ledger, it is NEW.
-
-    MANDATORY HARD VERIFICATION - REJECT IMMEDIATELY IF (these are NOT
-    relaxed by the 50% threshold):
-    1. POSTING DATE > 14 DAYS AGO: Check "posted X days ago", "posted on [date]", 
-       "X days ago", "X weeks ago", or date-filtered board URLs. Reject only on
-       POSITIVE evidence of a date older than 14 days. A missing date with a
-       board-recency signal is a MINOR GAP, not a BLOCKER.
-    2. REGION-LOCKED REMOTE: Location contains "Remote US", "Remote UK", "Remote EU", 
-       "Remote Canada", "Remote [Country]", "Hybrid", "Onsite", "Office", or any
-       timezone/work-authorization constraint → BLOCKER: "Region-locked remote /
-       Not fully remote worldwide"
-    3. AMBIGUOUS REMOTE: A bare "Remote" with no stated location scope →
-       BLOCKER: "Remote scope unverified"
-    4. ALREADY SEEN: The URL (normalized) or the company + title appears in
-       {previously_seen_jobs} → BLOCKER: "Already presented on a previous run".
-       A re-post on a different board is the same listing and also fails here.
-    5. Only ACCEPT an explicit worldwide statement: "Worldwide Remote", 
-       "Remote - Anywhere", "Global Remote", "Work from Anywhere", 
-       "Remote (Worldwide)", "Fully Remote" with no region restriction
-    
-    For each listing that passes the hard checks, score capability fit as a
-    percentage of assessable must-have requirements. Mark every listing
-    scoring >=50% as a RECOMMENDATION and include its matching skills AND
-    gaps so the candidate can judge. Do not revisit, retry, or re-justify a
-    rejected listing, and do not pass rejected listings forward. If no
-    listing passes the hard checks, return an empty report -- no summary,
-    no alternatives.
+    Evaluate the Job Scout's listings against {cv_content}. Score each as the
+    percentage of assessable must-have requirements the CV demonstrably meets;
+    nice-to-have requirements never count. A listing scoring >=50% is a
+    RECOMMENDATION if it also passes the hard checks; below 50% is not
+    recommended. Hard checks (REJECT as BLOCKER if failed): posting date
+    positively older than 14 days; region-locked, hybrid, onsite or ambiguous
+    remote; missing verified URL or description; already in
+    {previously_seen_jobs} (URL or company + title). Only the injected ledger
+    governs novelty, never memory. Report only accepted listings; if none pass,
+    output nothing.
   expected_output: >
-    An evaluation report for each ACCEPTED listing only, including:
-    - Source Tier (TIER 1 company career page/ATS, TIER 2 niche board, TIER 3 aggregator)
-    - Posting Date Verification (date found, age in days, PASS/FAIL)
-    - Remote Type Verification (exact location wording quoted, PASS/FAIL)
-    - Fit Score (0-100%, % of assessable must-have requirements met)
-    - Recommendation: RECOMMENDED (>=50%) / NOT RECOMMENDED (<50%)
-    - Match Classification: BLOCKER / MAJOR MATCH / MINOR GAP
-    - Matching Skills (from CV)
-    - Gaps (missing must-have requirements; "nice to have" excluded)
-    - Verdict: PROCEED / REJECT
-    
-    Listings failing date (>14 days), remote scope (region-locked or ambiguous),
-    structure, or already-seen checks MUST be marked BLOCKER with REJECT verdict
-    and MUST NOT appear in the accepted section. If nothing passes, the entire
-    output is empty -- no report, no summary, no recommendations.
+    For each accepted listing: Source Tier, posting date verification
+    (PASS/FAIL), remote wording verification (PASS/FAIL), fit score (0-100%),
+    RECOMMENDED/NOT RECOMMENDED, BLOCKER/MAJOR MATCH/MINOR GAP, matching skills,
+    gaps, and verdict PROCEED/REJECT. Keep it under 2000 characters. Empty
+    output if nothing passes.
   agent: opportunity_reviewer
 
 orchestrate_search_task:
   description: >
-    Manage the workflow between agents. First, validate the CV Strategist's
-    manifest. Then, validate the Job Scout's extracted data to ensure URLs are
-    present and no data was hallucinated. Finally, compile the Opportunity
-    Reviewer's findings into a final, polished Job Search Dossier.
-    
-    FINAL GATE - publish a job line ONLY if the listing has all of:
-      - a verified, resolvable application URL (GATE 1)
-      - a verified posting date ≤14 days old from today (GATE 2)
-      - explicit worldwide remote wording quoted from the listing (GATE 3)
-      - a PROCEED verdict from the Opportunity Reviewer with no BLOCKER (GATE 4)
-      - no match, by URL or by company + title, in {previously_seen_jobs} (GATE 5)
-    Confirm each gate individually before publishing the line. Any listing that
-    fails, or whose evidence you cannot confirm, is dropped entirely -- not
-    annotated, not downgraded, not shown "for reference".
-    
-    NOVELTY AUTHORITY (NON-NEGOTIABLE): For GATE 5 decisions, the
-    PREVIOUSLY SEEN JOBS ledger injected into this task description is the
-    ONLY source of truth. Do NOT use search_memory results to judge
-    novelty: memories store conclusions from PAST runs. If a listing is not
-    in the injected ledger, it is NEW.
-
-    Cross-check GATE 5 yourself against {previously_seen_jobs}: the Scout and the
-    Reviewer may both miss a repeat, and a repeat must never reach the dossier.
-    A role the candidate has already seen is not an opportunity, however strong.
-    
-    ORDERING: list qualifying roles with TIER 1 (company career page / ATS) first,
-    then TIER 2 (niche boards), then TIER 3 (aggregators). If the same role
-    appears in several places, keep only the employer's own URL. Within each
-    tier, sort by fit score, highest first. Publish only listings the
-    Opportunity Reviewer marked RECOMMENDED (capability fit >=50% and all
-    hard checks passed).
-    
-    If ZERO listings pass all five gates, your final answer MUST be empty.
-    Emit nothing: no dossier, no headings, no "no qualifying jobs found"
-    message, no explanation, no caveats, no suggestions, no next steps.
-    An empty answer is a valid, successful outcome and must not be padded.
+    Validate each handoff, then compile the final Job Search Dossier from the
+    Opportunity Reviewer's PROCEED listings. Publish a listing ONLY if all
+    gates pass: verified URL; posting date <=14 days old; explicit
+    worldwide-remote wording quoted; Reviewer PROCEED with no BLOCKER; and no
+    match in {previously_seen_jobs} (URL or company + title). Cross-check the
+    last gate yourself; the injected ledger is the only novelty authority.
+    Order TIER 1, then TIER 2, then TIER 3, keeping the employer URL when a role
+    appears in several places; sort by fit score within a tier. Any listing
+    that fails or lacks confirmable evidence is dropped entirely. If none pass,
+    output nothing at all.
   expected_output: >
-    If at least one listing passes all five gates: a highly structured Job
-    Search Dossier containing ONLY those listings, each with its fit score,
-    verified application URL, posting date, quoted worldwide-remote evidence,
-    source tier, and a brief rationale tied to the candidate's CV.
-    
-    If zero listings pass: empty output. Absolutely nothing else.
+    If listings pass: a Job Search Dossier with only those listings, each with
+    fit score, verified URL, posting date, quoted worldwide-remote evidence,
+    source tier, and a brief CV-linked rationale. If none pass: empty output.
   agent: search_orchestrator

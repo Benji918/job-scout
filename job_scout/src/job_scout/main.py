@@ -10,7 +10,7 @@ from job_scout.crew import JobScout
 from job_scout.seen_jobs import format_for_prompt, load_ledger, record_from_report
 from job_scout.tools.budgeted_tavily import BudgetedTavilySearchTool
 
-def _resume_text(max_chars: int = 3000) -> str:
+def _resume_text(max_chars: int = 1500) -> str:
     """The candidate's actual resume, stored as knowledge/user_resume.txt.
 
     Truncated to max_chars to keep the prompt within the LLM context budget.
